@@ -1,0 +1,30 @@
+'use strict';
+// Mock data only. Replace with a vetted, authorized content adapter after approval.
+const articles=[
+{id:1,category:'Kunskap',title:'Så skapar vi tryggare digitala miljöer',description:'En introduktion till samtal om nätvanor, integritet och trygghet.',body:'Att prata om vad som händer på nätet kan göra det lättare för barn att berätta när något känns fel. Lyssna, ställ öppna frågor och visa att barnet alltid kan be om hjälp.',symbol:'◎',tile:'#dcebc9',ink:'#244b32'},
+{id:2,category:'Rättsbevakning',title:'Så fungerar rättsprocessen',description:'Ett exempel på en lättläst översikt över rättsväsendets olika steg.',body:'En polisanmälan kan leda till en utredning. Det är rättsväsendet som bedömer bevis och ansvar. Denna text är ett exempel på artikelns struktur och inte en rapport om ett verkligt fall.',symbol:'§',tile:'#dce6e9',ink:'#31505a'},
+{id:3,category:'Stöd',title:'När ett barn behöver någon att prata med',description:'Information om att lyssna och hitta professionellt stöd.',body:'Ta barnets berättelse på allvar, undvik att lägga skuld på barnet och hjälp till att hitta en trygg vuxen eller en professionell stödorganisation. Vid akut fara, ring 112.',symbol:'♡',tile:'#ebdfd3',ink:'#7d5039'},
+{id:4,category:'Krönikor',title:'Trygghet börjar med att vi lyssnar',description:'Exempel på hur längre, personliga texter kan presenteras.',body:'En trygg miljö byggs genom respekt, kunskap och omtanke. Detta är en fiktiv exempeltext som visar hur en krönika kan se ut i det nya gränssnittet.',symbol:'✳',tile:'#e4e6d5',ink:'#495635'}
+];
+const categories=['Alla','Kunskap','Rättsbevakning','Stöd','Krönikor'];
+const byId=id=>document.getElementById(id);
+let category='Alla';
+let lastFocus=null;
+function node(tag,cls,value){const el=document.createElement(tag);if(cls)el.className=cls;if(value!==undefined)el.textContent=value;return el}
+function makeArticle(a){const card=node('button','article');card.type='button';const visual=node('div','visual');visual.style.setProperty('--tile',a.tile);visual.style.setProperty('--ink',a.ink);visual.setAttribute('aria-hidden','true');visual.append(node('b','',a.symbol),node('small','',a.category.toUpperCase()));const body=node('div','article-body');const meta=node('div','meta');meta.append(node('span','tag',a.category),node('span','','Exempel · 2 min'));body.append(meta,node('h3','',a.title),node('p','',a.description),node('span','read','Läs exempel →'));card.append(visual,body);card.addEventListener('click',()=>openArticle(a.id));return card}
+function render(){const filters=byId('filters');filters.replaceChildren();categories.forEach(c=>{const b=node('button','filter',c);b.type='button';b.setAttribute('aria-pressed',String(c===category));b.addEventListener('click',()=>{category=c;render();[...filters.children].find(x=>x.textContent===c)?.focus()});filters.append(b)});const list=byId('articles');list.replaceChildren(...articles.filter(a=>category==='Alla'||a.category===category).map(makeArticle));if(!list.children.length)list.append(node('p','empty','Inga exempelartiklar i kategorin.'))}
+function showDialog(id){lastFocus=document.activeElement;byId(id).showModal()}
+function openArticle(id){const a=articles.find(x=>x.id===id);if(!a)return;const search=byId('search-dialog');if(search.open)search.close();const content=byId('article-content');content.replaceChildren(node('span','tag',a.category),node('h2','',a.title),node('p','',a.description),node('p','',a.body),node('p','muted','Fiktivt innehåll för att demonstrera läsupplevelsen.'));showDialog('article-dialog')}
+function search(){const q=byId('query').value.toLocaleLowerCase('sv').trim();const found=articles.filter(a=>[a.title,a.category,a.description].join(' ').toLocaleLowerCase('sv').includes(q));const results=byId('results');results.replaceChildren();if(!found.length){results.append(node('p','muted','Inga resultat. Prova ett annat sökord.'));return}found.forEach(a=>{const b=node('button','',a.title);b.type='button';b.append(node('small','',a.category));b.addEventListener('click',()=>openArticle(a.id));results.append(b)})}
+byId('search-open').addEventListener('click',()=>{byId('query').value='';search();showDialog('search-dialog');byId('query').focus()});
+byId('query').addEventListener('input',search);
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>byId(b.dataset.close).close()));
+document.querySelectorAll('dialog').forEach(d=>{d.addEventListener('close',()=>{if(!document.querySelector('dialog[open]'))lastFocus?.focus()});d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()}})});
+const menu=byId('menu'),nav=byId('nav');function closeMenu(){nav.classList.remove('open');menu.setAttribute('aria-expanded','false');menu.setAttribute('aria-label','Öppna meny')}
+menu.addEventListener('click',()=>{if(nav.classList.contains('open'))closeMenu();else{nav.classList.add('open');menu.setAttribute('aria-expanded','true');menu.setAttribute('aria-label','Stäng meny')}});
+nav.querySelectorAll('a').forEach(a=>a.addEventListener('click',closeMenu));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&nav.classList.contains('open')){closeMenu();menu.focus()}});
+document.querySelectorAll('[data-nav]').forEach(a=>a.addEventListener('click',()=>{category=a.dataset.nav;render()}));
+const theme=byId('theme');function setTheme(dark){document.documentElement.dataset.theme=dark?'dark':'light';theme.setAttribute('aria-pressed',String(dark));theme.setAttribute('aria-label',dark?'Byt till ljust tema':'Byt till mörkt tema')}
+let saved;try{saved=localStorage.getItem('demo-theme')}catch{}setTheme(saved?saved==='dark':matchMedia('(prefers-color-scheme: dark)').matches);theme.addEventListener('click',()=>{const dark=document.documentElement.dataset.theme!=='dark';setTheme(dark);try{localStorage.setItem('demo-theme',dark?'dark':'light')}catch{}});
+render();
